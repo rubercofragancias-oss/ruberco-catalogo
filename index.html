@@ -20,9 +20,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 async function init(){
  if(SUPABASE_URL.startsWith('PEGAR_')||SUPABASE_ANON_KEY.startsWith('PEGAR_')){$('catalog').innerHTML='<p class="muted">Falta completar la conexión con Supabase en este archivo.</p>';return}
  db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
- const {data:s,error:se}=await db.auth.getSession();if(se)console.error(se.message);session=s?.session||null;
  db.auth.onAuthStateChange((_e,s)=>{session=s;Promise.resolve().then(updateAdmin)});
- registerCatalogVisit();await loadProducts();await updateAdmin();
+ registerCatalogVisit().catch(e=>console.error('No se pudo registrar la visita:',e));
+ await loadProducts();
 }
 async function registerCatalogVisit(){const {error}=await db.rpc('register_catalog_visit');if(error)console.error('Error al registrar visita:',error.message)}
 async function loadVisitStats(){
@@ -58,3 +58,5 @@ window.editProduct=id=>{let p=products.find(x=>x.id===id);if(!p)return;editingId
 window.hideProduct=async id=>{if(!confirm('¿Ocultar este perfume del catálogo?'))return;let {error}=await db.from('productos').update({activo:false}).eq('id',id);if(error)alert(error.message);else loadProducts()};
 $('productForm').onsubmit=async e=>{e.preventDefault();$('saveMsg').textContent='Guardando...';let row={codigo:$('codigo').value.trim()||null,nombre:$('nombre').value.trim(),marca:$('marca').value.trim(),categoria:$('categoria').value.trim()||null,genero:$('genero').value||null,mililitros:$('mililitros').value?Number($('mililitros').value):null,precio_minorista:Number($('precio_minorista').value),precio_mayorista:Number($('precio_mayorista').value),stock:Number($('stock').value||0),descripcion:$('descripcion').value.trim()||null,activo:true,updated_at:new Date().toISOString()};let f=$('imagen').files[0];if(f){if(f.size>15*1024*1024){$('saveMsg').textContent='La imagen supera 15 MB.';return}let ext=(f.name.split('.').pop()||'jpg').toLowerCase(),path=crypto.randomUUID()+'.'+ext;let {error:up}=await db.storage.from('productos').upload(path,f,{upsert:false,contentType:f.type});if(up){$('saveMsg').textContent='Error de imagen: '+up.message;return}row.imagen_url=db.storage.from('productos').getPublicUrl(path).data.publicUrl}let result=editingId?await db.from('productos').update(row).eq('id',editingId):await db.from('productos').insert(row);if(result.error){$('saveMsg').textContent='Error: '+result.error.message;return}$('saveMsg').textContent='¡Perfume guardado!';resetForm();await loadProducts()};
 init();
+})();
+</script></body></html>
